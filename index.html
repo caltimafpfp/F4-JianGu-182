@@ -53,6 +53,72 @@ a{color:inherit;text-decoration:none}button{font:inherit}.page{max-width:1920px;
 @media(max-width:1100px){.top{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,.8fr)}}
 @media(max-width:850px){.top{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#news{grid-column:1/-1}}
 @media(max-width:700px){.top{grid-template-columns:minmax(0,1fr)}.nr{grid-template-columns:46px minmax(0,1fr) 74px 9px;gap:6px;font-size:15px}.nd{font-size:11px}#news .ph{font-size:21px}.news{padding-inline:10px}}
+
+/* 2026-12-31：首頁緊湊版面；遊戲分類圖放大及可點擊提示。 */
+.main{padding:0 clamp(10px,1.2vw,22px) 12px}
+.top,.bot{min-height:0;gap:8px}
+.top{grid-template-columns:minmax(0,36fr) minmax(0,44fr) minmax(0,20fr)}
+.bot{grid-template-columns:minmax(0,29fr) minmax(0,25fr) minmax(0,46fr);margin-top:8px}
+.tail{display:none}
+.top>.panel,.bot>.panel{min-width:0;display:flex;flex-direction:column}
+.ph{height:auto;min-height:44px;padding:8px 12px;font-size:20px}
+#news .ph{min-height:44px}
+.news{padding:4px 12px 9px}
+.nr{min-height:45px;padding:7px 0}
+.news-note{margin:7px 0 0}
+.gw{display:flex;align-items:center;flex:1;padding:8px 7px}
+.gb{width:100%}
+.gb>img{width:100%;height:auto;display:block}
+.rates{display:flex;flex:1;flex-direction:column;padding:4px 12px 9px}
+.rate{min-height:40px;height:auto;flex:1;gap:5px}
+.rv{white-space:nowrap;font-size:20px}
+.sg,.dg{gap:7px;padding:8px;flex:1;align-content:stretch}
+.si,.di{min-width:0;min-height:78px;padding:10px}
+.si .ico,.di .ico{width:48px;height:48px}
+.si strong,.di strong{font-size:17px;overflow-wrap:anywhere}
+.si small{font-size:11px}
+.di{display:flex;flex-direction:column;justify-content:center;gap:10px}
+.dt{width:100%;grid-template-columns:48px minmax(0,1fr);gap:8px}
+.db{width:100%;margin-top:3px}
+.fg{display:flex;align-items:center;justify-content:center;flex:1;padding:5px 6px 8px}
+.fg img{width:100%;height:auto;display:block}
+.hot,.gh{border:1px solid transparent;border-radius:4px;cursor:pointer;transition:background-color .16s,border-color .16s,box-shadow .16s}
+.gh{padding:0;z-index:2}
+.hot:focus-visible,.hot:hover,.gh:not(:disabled):focus-visible,.gh:not(:disabled):hover{background:rgba(255,199,89,.13);border-color:#ffdf8a;box-shadow:inset 0 0 0 1px #d6a047,inset 0 0 23px #ffbd4260,0 0 14px #f6b646b0;outline:none;z-index:5}
+.gh:active:not(:disabled),.hot:active{background:rgba(255,211,125,.23)}
+.gh:disabled{cursor:default;pointer-events:none}
+.hot[data-tip]::after,.gh[data-tip]::after{content:attr(data-tip);position:absolute;left:50%;bottom:7px;transform:translate(-50%,4px);padding:5px 9px;max-width:calc(100% - 5px);border:1px solid #d6a34b;border-radius:3px;background:#140d07f2;color:#ffe5ac;box-shadow:0 3px 10px #000b;line-height:1.35;font-size:clamp(12px,1.1vw,16px);font-weight:700;text-align:center;white-space:normal;opacity:0;pointer-events:none;transition:opacity .16s,transform .16s}
+.hot[data-tip]:hover::after,.hot[data-tip]:focus-visible::after,.gh[data-tip]:hover::after,.gh[data-tip]:focus-visible::after{opacity:1;transform:translate(-50%,0)}
+.hot[class*="nav"]::after{bottom:auto;top:calc(100% + 2px);max-width:none;white-space:nowrap}
+.si,.di,.db,.nr,.card,.news-all{transition:background-color .15s,border-color .15s,box-shadow .15s}
+.si:hover,.si:focus-visible,.di:hover,.di:focus-visible,.card:hover,.card:focus-visible{border-color:#e5b763;background:#23170a;box-shadow:inset 0 0 18px #c68d2e24,0 0 9px #e5b76335;outline:2px solid #d5a34b;outline-offset:-2px}
+.di:hover .db,.di:focus-visible .db,.db:hover{background:#7c501b;color:#ffebbd;border-color:#f3ce81}
+.nr:focus-visible,.news-all:focus-visible,.back:focus-visible{outline:2px solid #e6b65d;outline-offset:-2px}
+@media(max-width:1200px) and (min-width:851px){
+  .top{grid-template-columns:minmax(0,39fr) minmax(0,41fr) minmax(0,20fr)}
+  .main{padding-inline:10px}
+  .nr{grid-template-columns:44px minmax(0,1fr) 73px 9px;font-size:14px;gap:6px}.nd{font-size:11px}
+  #news .ph{font-size:20px;padding-inline:10px}.news-all{font-size:12px;padding:6px}
+  .bot{grid-template-columns:minmax(0,30fr) minmax(0,27fr) minmax(0,43fr)}
+  .si,.di{padding:8px;gap:6px}.si strong,.di strong{font-size:14px}.si .ico,.di .ico{width:38px;height:38px}.dt{grid-template-columns:38px minmax(0,1fr)}
+}
+@media(max-width:850px){
+  .top{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
+  #news{grid-column:1/-1}
+  .bot{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .bot>.panel:last-child{grid-column:1/-1}
+  .fg img{max-width:880px}
+  .rate{min-height:33px}
+  .hot[data-tip]::after,.gh[data-tip]::after{font-size:12px}
+}
+@media(max-width:600px){
+  .main{padding-inline:7px}.top,.bot{grid-template-columns:minmax(0,1fr);gap:7px}.bot>.panel:last-child{grid-column:auto}
+  .ph{min-height:40px;font-size:19px}#news .ph{font-size:20px;padding-inline:9px}
+  .gw{padding:6px 4px}.gb{max-width:560px;margin:auto}.rate{min-height:37px}
+  .sg,.dg{padding:7px}.si,.di{min-height:75px}.si strong,.di strong{font-size:15px}.si .ico,.di .ico{width:38px;height:38px}.dt{grid-template-columns:38px minmax(0,1fr)}
+  .fg{padding:5px 4px 7px}.news-all{font-size:12px;padding:6px 8px}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.hot,.gh,.hot::after,.gh::after,.si,.di,.db,.nr,.card,.news-all{transition:none}}
 </style>
 <script src="firebase-config.js"></script>
 </head>
@@ -60,9 +126,9 @@ a{color:inherit;text-decoration:none}button{font:inherit}.page{max-width:1920px;
 <div class="page">
 <section class="hero" id="home">
   <img src="https://cdn-editing-temp.picsart.com/editing-temp/d300ed62-ae1b-4117-a319-b46f45cff906.png" alt="F4撿骨182">
-  <a class="hot nav1" href="#home"></a><a class="hot nav2" href="#guide"></a><a class="hot nav3" href="#info"></a>
-  <a class="hot nav4" href="#news"></a><a class="hot nav5" href="#support"></a><a class="hot nav6" href="#dl"></a>
-  <a id="heroDownload" class="hot bd" href="#dl"></a><a id="heroLine" class="hot bl" href="#support"></a><a id="heroDonate" class="hot bs" href="#support"></a>
+  <a class="hot nav1" aria-label="回到首頁" data-tip="回到首頁" href="#home"></a><a class="hot nav2" aria-label="遊戲介紹" data-tip="遊戲介紹" href="#guide"></a><a class="hot nav3" aria-label="遊戲資訊" data-tip="遊戲資訊" href="#info"></a>
+  <a class="hot nav4" aria-label="最新公告" data-tip="最新公告" href="#news"></a><a class="hot nav5" aria-label="客服與支持" data-tip="客服與支持" href="#support"></a><a class="hot nav6" aria-label="下載專區" data-tip="下載專區" href="#dl"></a>
+  <a id="heroDownload" class="hot bd" aria-label="立即下載" data-tip="立即下載" href="#dl"></a><a id="heroLine" class="hot bl" aria-label="LINE 官方客服" data-tip="LINE 官方客服" href="#support"></a><a id="heroDonate" class="hot bs" aria-label="贊助支持" data-tip="贊助支持" href="#support"></a>
 </section>
 <main class="main">
 <div id="statusNotice" class="notice"></div>
@@ -70,12 +136,11 @@ a{color:inherit;text-decoration:none}button{font:inherit}.page{max-width:1920px;
   <section class="panel" id="news"><div class="ph"><span>最新公告</span><a class="news-all" href="news.html">全部公告・歷史回顧 ›</a></div><div class="news" id="nl"></div></section>
   <section class="panel" id="guide"><div class="ph">遊戲介紹</div><div class="gw"><div class="gb" id="gg"></div></div></section>
   <section class="panel" id="info"><div class="ph">遊戲資訊</div><div class="rates" id="rates"></div></section>
-  <aside class="tail"><img src="https://cdn-editing-temp.picsart.com/editing-temp/80d7d6b7-9230-42a4-9c39-0ee8c815276c.png" alt=""></aside>
 </div>
 <div class="bot">
   <section class="panel" id="support"><div class="ph">客服與支持</div><div class="sg" id="sg"></div></section>
   <section class="panel" id="dl"><div class="ph">下載專區</div><div class="dg" id="dg"></div></section>
-  <section class="panel"><div class="ph">遊戲特色</div><div class="fg"><img src="https://cdn-editing-temp.picsart.com/editing-temp/7c54f6db-b873-42db-872d-4092270448d6.png" alt="遊戲特色"></div></section>
+  <section class="panel"><div class="ph">遊戲特色</div><div class="fg"><img src="https://cdn-editing-temp.picsart.com/editing-temp/7c54f6db-b873-42db-872d-4092270448d6.png" alt="遊戲特色：純手動經典、公平穩定、寶物經手、熱血開戰、經典回憶"></div></section>
 </div>
 <section class="detail" id="detail" hidden><div id="dbody"></div></section>
 </main>
@@ -178,13 +243,24 @@ function render(){
   sortData(); bindHero();
   nl.innerHTML=(D.news.slice(0,8).map(n=>`<a class="nr" href="news.html?id=${encodeURIComponent(n.__docId??n.id)}"><span class="tag ${cls(cname(n.category))}">${cname(n.category)}</span><span class="nt">${n.pinned?'<span class="pinmark">置頂</span>':''}${esc(n.title)}</span><span class="nd">${esc(n.published_on||'')}</span><span>›</span></a>`).join('')||'目前沒有公告')+`<p class="news-note">共 ${D.news.length} 篇已發布公告 · <a class="article-link" href="news.html">查看全部</a></p>`;
 
-  const g=ORDER.map(i=>D.guides.find(x=>String(x.id)===i)).filter(Boolean);
-  gg.innerHTML=`<img src="https://cdn-editing-temp.picsart.com/editing-temp/4e1103f2-4580-4263-95f5-e78fe3e71fc4.png">
-  <button class="gh" data-g="0" style="left:1.5%;top:2%;width:23%;height:46%"></button><button class="gh" data-g="1" style="left:26.5%;top:2%;width:23%;height:46%"></button>
-  <button class="gh" data-g="2" style="left:51.4%;top:2%;width:23%;height:46%"></button><button class="gh" data-g="3" style="left:76.2%;top:2%;width:22.5%;height:46%"></button>
-  <button class="gh" data-g="4" style="left:1.5%;top:51%;width:29%;height:47%"></button><button class="gh" data-g="5" style="left:32.5%;top:51%;width:30.5%;height:47%"></button>
-  <button class="gh" data-g="6" style="left:65%;top:51%;width:33.5%;height:47%"></button>`;
-  document.querySelectorAll('[data-g]').forEach(x=>x.onclick=()=>g[x.dataset.g]&&openG(g[x.dataset.g].id));
+  const guideLabels=['伺服器設置','特色介紹','武器介紹','防具介紹','娃娃介紹','地圖介紹','道具介紹'];
+  const guideRects=[
+    'left:1.5%;top:2%;width:23%;height:46%',
+    'left:26.5%;top:2%;width:23%;height:46%',
+    'left:51.4%;top:2%;width:23%;height:46%',
+    'left:76.2%;top:2%;width:22.5%;height:46%',
+    'left:1.5%;top:51%;width:29%;height:47%',
+    'left:32.5%;top:51%;width:30.5%;height:47%',
+    'left:65%;top:51%;width:33.5%;height:47%'
+  ];
+  const g=ORDER.map(id=>D.guides.find(x=>String(x.id)===id));
+  gg.innerHTML='<img src="https://cdn-editing-temp.picsart.com/editing-temp/4e1103f2-4580-4263-95f5-e78fe3e71fc4.png" alt="">'+
+    guideRects.map((rect,i)=>{
+      const category=g[i];
+      const label=esc(category?.title||guideLabels[i]);
+      return `<button type="button" class="gh" data-g="${i}" style="${rect}" aria-label="查看${label}" data-tip="查看${label}" ${category?'':'disabled'}></button>`;
+    }).join('');
+  gg.querySelectorAll('[data-g]').forEach(x=>x.onclick=()=>g[x.dataset.g]&&openG(g[x.dataset.g].id));
 
   rates.innerHTML=D.rates.slice(0,6).map(r=>`<div class="rate"><span>✧</span><span>${esc(r.label)}</span><span class="rv">${esc(r.value)}倍</span></div>`).join('');
   sg.innerHTML=D.support.slice(0,4).map(x=>`<a class="si" href="${esc(x.url||'#')}" target="_blank" rel="noopener"><img class="ico" src="${sicon(x)}"><span><strong>${esc(x.title)}</strong><small>${esc(x.subtitle||'')}</small></span></a>`).join('');
