@@ -161,6 +161,23 @@ a{color:inherit;text-decoration:none}
 .archive-page{display:flex;gap:12px;align-items:center;justify-content:center;margin:22px 0 0;color:#dec594;font-size:14px}
 .archive-page button:disabled{opacity:.45;cursor:not-allowed}
 @media(max-width:700px){.page{width:100%;padding:0 10px 30px}.archive{padding:22px 13px}.archive h1{font-size:26px}.archive-controls{grid-template-columns:107px minmax(0,1fr)}.archive-row{grid-template-columns:52px minmax(0,1fr);gap:9px;padding:15px 2px}.archive-row strong{font-size:17px}.archive-row time{grid-column:2;text-align:left;font-size:12px}.article{padding:24px 18px 44px}.title{font-size:clamp(27px,7.5vw,42px)!important}}
+/* 文章圖片依管理員設定縮放；可點擊查看原圖。 */
+img[data-article-zoom]{transition:border-color .16s}
+img[data-article-zoom]:hover,img[data-article-zoom]:focus-visible{border-color:#efbd58;outline:1px solid #efbd58;outline-offset:2px}
+.f4-lightbox{position:fixed;inset:0;width:min(96vw,1600px);max-width:96vw;max-height:94vh;padding:0;border:1px solid #a87b37;background:#090806;color:#f0d49a;overflow:hidden}
+.f4-lightbox::backdrop{background:rgba(0,0,0,.88)}
+.f4-lightbox-bar{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid #60451f}
+.f4-lightbox-bar span{flex:1;font-size:15px}
+.f4-lightbox-bar button{font:inherit;background:#21170d;color:#f4d390;border:1px solid #785528;padding:8px 12px;cursor:pointer}
+.f4-lightbox-frame{height:min(78vh,1000px);overflow:auto;display:flex;align-items:center;justify-content:center;padding:10px}
+.f4-lightbox-frame img{display:block;max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain}
+.f4-lightbox-frame.full{display:block}
+.f4-lightbox-frame.full img{max-width:none;max-height:none}
+@media(max-width:600px){.f4-lightbox-bar{padding:7px;gap:5px}.f4-lightbox-bar button{font-size:13px;padding:8px}.f4-lightbox-frame{height:75vh}}
+
+.archive-row.with-cover{grid-template-columns:68px 86px minmax(0,1fr) 116px}
+.archive-row .thumb{width:86px;height:66px;object-fit:cover;border:1px solid #5b411f}
+@media(max-width:700px){.archive-row.with-cover{grid-template-columns:52px 58px minmax(0,1fr)}.archive-row.with-cover .thumb{width:58px;height:48px}.archive-row.with-cover time{grid-column:3}}
 </style>
 </head>
 <body>
@@ -171,9 +188,10 @@ a{color:inherit;text-decoration:none}
 
 
 <script type="module">
-import {renderRich,normalizedImages,renderGallery,hydrateImages,publishedNews,filterNews} from "./article-tools.js?v=20261231";
+import {renderRich,normalizedImages,renderGallery,hydrateImages,publishedNews,filterNews,imageSizeMap,coverImage,enableImageZoom} from "./article-tools.js?v=20261231-images2";
 const esc=s=>String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 const app=document.getElementById('app');
+enableImageZoom();
 const key=new URLSearchParams(location.search).get('id');
 const categories=['公告','活動','系統','更新','下載'];
 const cat=n=>categories.includes(n?.category)?n.category:'公告';
@@ -199,8 +217,9 @@ async function run(){
     function render(){
       const found=filterNews(rows,category.value,query.value),pages=Math.max(1,Math.ceil(found.length/pageSize));current=Math.max(1,Math.min(current,pages));
       result.textContent=`共 ${found.length} 篇公告`;
-      list.innerHTML=found.slice((current-1)*pageSize,current*pageSize).map(n=>`<a class="archive-row" href="news.html?id=${encodeURIComponent(n.__docId??n.id)}"><span class="tag ${catClass(cat(n))}">${cat(n)}</span><span><strong>${n.pinned?'<span class="archive-pin">置頂</span>':''}${esc(n.title||'未命名公告')}</strong>${n.summary?`<small>${esc(String(n.summary).slice(0,120))}</small>`:''}</span><time>${esc(date(n.published_on))}</time></a>`).join('')||'<p>沒有符合條件的公告。</p>';
+      list.innerHTML=found.slice((current-1)*pageSize,current*pageSize).map(n=>`<a class="archive-row ${coverImage(n,false,false)?'with-cover':''}" href="news.html?id=${encodeURIComponent(n.__docId??n.id)}"><span class="tag ${catClass(cat(n))}">${cat(n)}</span>${coverImage(n,false,false)}<span><strong>${n.pinned?'<span class="archive-pin">置頂</span>':''}${esc(n.title||'未命名公告')}</strong>${n.summary?`<small>${esc(String(n.summary).slice(0,120))}</small>`:''}</span><time>${esc(date(n.published_on))}</time></a>`).join('')||'<p>沒有符合條件的公告。</p>';
       pager.innerHTML=pages>1?`<button id="prevPage" type="button" ${current===1?'disabled':''}>上一頁</button><span>第 ${current} / ${pages} 頁</span><button id="nextPage" type="button" ${current===pages?'disabled':''}>下一頁</button>`:'';
+      hydrateImages(list,readImage);
       document.getElementById('prevPage')?.addEventListener('click',()=>{current--;render();list.scrollIntoView({block:'start'})});
       document.getElementById('nextPage')?.addEventListener('click',()=>{current++;render();list.scrollIntoView({block:'start'})});
     }
@@ -213,12 +232,12 @@ async function run(){
   if(!n||n.visible===false)throw new Error('找不到此公告，或公告目前未發布。');
   document.title=`${n.title||'最新公告'}｜F4撿骨182`;
   const titleSize=px(n.title_size,32,42),summarySize=px(n.summary_size,17,18),bodySize=px(n.body_size,19,20);
-  const content=n.body||'',gallery=renderGallery(normalizedImages(n),content);
+  const content=n.body||'',sizes=imageSizeMap(n),gallery=renderGallery(normalizedImages(n),content,sizes);
   app.className='article';
   app.innerHTML=`<div class="meta"><span class="tag ${catClass(cat(n))}">${cat(n)}</span><span>${esc(date(n.published_on))}</span>${n.pinned?'<span class="tag tag-pinned">置頂</span>':''}</div>
     <h1 class="title" style="font-size:${titleSize}px;color:${safeColor(n.title_color,'#ffd987')}">${esc(n.title||'未命名公告')}</h1>
-    ${n.summary?`<p class="summary" style="font-size:${summarySize}px;color:${safeColor(n.summary_color,'#b8ad9e')}">${renderRich(n.summary)}</p>`:''}
-    <div class="content" style="font-size:${bodySize}px;color:${safeColor(n.body_color,'#e8dcc9')}">${renderRich(content)}</div>
+    ${n.summary?`<p class="summary" style="font-size:${summarySize}px;color:${safeColor(n.summary_color,'#b8ad9e')}">${renderRich(n.summary,sizes)}</p>`:''}
+    <div class="content" style="font-size:${bodySize}px;color:${safeColor(n.body_color,'#e8dcc9')}">${renderRich(content,sizes)}</div>
     ${gallery?`<div class="gallery">${gallery}</div>`:''}
     <nav class="article-nav"><a href="news.html">返回全部公告</a></nav>`;
   hydrateImages(app,readImage);

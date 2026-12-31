@@ -1,4 +1,4 @@
-import {webURL,renderRich,renderGallery,hydrateImages} from './article-tools.js?v=20261231';
+import {webURL,renderRich,renderGallery,hydrateImages,inlineImages,imageTag,imageSizeMap,validImageSize,IMAGE_SIZES,DEFAULT_IMAGE_SIZE,DEFAULT_COVER} from './article-tools.js?v=20261231-images2';
 const supported=new Set(['image/png','image/jpeg','image/webp']);
 const maxFile=15*1024*1024;
 const asDataURL=blob=>new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=()=>reject(r.error);r.readAsDataURL(blob)});
@@ -47,34 +47,96 @@ export function makeSaveImage({app,db,doc,setDoc,getDoc,auth}){
     return 'f4image:'+id;
   }
 }
+const sizeOptions=(selected)=>IMAGE_SIZES.map(([v,label])=>`<option value="${v}" ${v===selected?'selected':''}>${label}</option>`).join('');
+export function coverMarkup(prefix){
+  return `<div class="cover-editor" id="${prefix}Cover">
+    <strong>文章封面圖片（標題縮圖）</strong>
+    <div class="cover-controls">
+      <div class="cover-preview" aria-label="目前封面預覽"></div>
+      <div class="cover-actions">
+        <div class="cover-status" role="status"></div>
+        <div class="cover-buttons">
+          <button type="button" class="btn green" data-cover-file>選擇／更換封面圖片</button>
+          <button type="button" class="btn ghost" data-cover-url>使用圖片網址</button>
+          <button type="button" class="btn ghost" data-cover-remove>移除封面</button>
+        </div>
+        <input type="file" data-cover-input accept="image/png,image/jpeg,image/webp" hidden>
+      </div>
+    </div>
+    <p class="article-helper">封面只用於文章列表，不會插入文章內文。儲存文章後生效。</p>
+  </div>`;
+}
 export function editorMarkup(prefix){
   return `<div class="article-toolbar" id="${prefix}Tools">
+    <label class="article-size-label">新增插圖大小 <select class="select" data-new-size>${sizeOptions('400')}</select></label>
     <button type="button" class="btn ghost" data-act="link">插入超連結</button>
     <button type="button" class="btn green" data-act="file">＋ 從電腦新增圖片</button>
     <button type="button" class="btn ghost" data-act="image-url">插入圖片網址</button>
     <input type="file" data-files accept="image/png,image/jpeg,image/webp" multiple hidden>
-    <p class="article-helper">網址直接貼上即可點擊；也可使用按鈕設定連結文字。圖片插入游標位置，支援 JPG、PNG、WebP（單張 15 MB 內）。插圖會在儲存文章時上傳。</p>
+    <p class="article-helper">選擇大小後新增插圖，也可以在下方調整每張已插入的圖片。圖片插入游標位置；JPG、PNG、WebP（單張 15 MB 內），儲存文章時上傳。</p>
     <div class="article-upload-status" role="status" aria-live="polite"></div>
+    <div class="article-image-controls" hidden><strong>已插入的圖片・調整大小</strong><div data-image-list></div></div>
     <details class="article-preview"><summary>預覽文章（含圖片與超連結）</summary><div class="article-preview-body"></div></details>
   </div>`;
 }
-export function mountArticleEditor({prefix,body,images,saveImage,readImage}){
-  const toolbar=document.getElementById(prefix+'Tools'),pending=new Map();
+export function mountArticleEditor({prefix,body,images,saveImage,readImage,row=null,legacyCover=false}){
+  const toolbar=document.getElementById(prefix+'Tools'),cover=document.getElementById(prefix+'Cover'),pending=new Map();
   const files=toolbar.querySelector('[data-files]'),status=toolbar.querySelector('.article-upload-status'),details=toolbar.querySelector('details'),preview=toolbar.querySelector('.article-preview-body');
+  const newSize=toolbar.querySelector('[data-new-size]'),imageList=toolbar.querySelector('[data-image-list]'),listBox=toolbar.querySelector('.article-image-controls');
+  const coverInput=cover.querySelector('[data-cover-input]'),coverPreview=cover.querySelector('.cover-preview'),coverStatus=cover.querySelector('.cover-status');
   const parseLines=()=>String(images.value||'').split(/\n+/).map(x=>x.trim()).filter(Boolean);
-  let busy=false;
+  const refs=()=>[...new Set([...inlineImages(body.value),...parseLines()])].filter(ref=>!!imageTag(ref));
+  const accept=file=>supported.has(file.type)&&file.size<=maxFile&&file.size>0;
+  let busy=false,sizes=imageSizeMap(row),coverValue=typeof row?.cover_image==='string'?row.cover_image:undefined;
+  let lastList='',lastCover='';
   const message=s=>{status.textContent=s};
+  function addPending(file){
+    const id=crypto.randomUUID();pending.set(id,{file,preview:URL.createObjectURL(file),saved:null});return 'f4pending:'+id;
+  }
+  function refreshCover(){
+    const ref=coverValue===undefined?(legacyCover?(parseLines()[0]||inlineImages(body.value)[0]||''):''):coverValue;
+    const shown=ref||(legacyCover?DEFAULT_COVER:'');
+    const description=ref?(coverValue===undefined?'目前沿用第一張文章圖片':'已選擇獨立封面'):(legacyCover?'未選擇封面，將顯示 F4 LOGO':'未選擇封面');
+    const key=JSON.stringify([shown,description]);
+    if(key===lastCover)return;lastCover=key;
+    coverPreview.innerHTML=imageTag(shown,'封面預覽')||'<span>無封面</span>';
+    coverStatus.textContent=description;hydrateImages(coverPreview,readImage,pending);
+  }
+  function refreshList(){
+    const all=refs(),key=JSON.stringify(all.map(ref=>[ref,sizes.get(ref)??DEFAULT_IMAGE_SIZE]));
+    if(key===lastList)return;lastList=key;listBox.hidden=!all.length;
+    imageList.innerHTML=all.map((ref,i)=>`<div class="article-image-row"><div class="article-image-thumb">${imageTag(ref,'圖片 '+(i+1))}</div><label>圖片 ${i+1} <select class="select" data-size-index="${i}">${sizeOptions(sizes.get(ref)??DEFAULT_IMAGE_SIZE)}</select></label></div>`).join('');
+    imageList.querySelectorAll('[data-size-index]').forEach(select=>select.onchange=()=>{
+      sizes.set(all[Number(select.dataset.sizeIndex)],validImageSize(select.value));
+      lastList=JSON.stringify(all.map(ref=>[ref,sizes.get(ref)??DEFAULT_IMAGE_SIZE]));
+      details.open=true;refresh();
+    });
+    hydrateImages(imageList,readImage,pending);
+  }
+  function refresh(){
+    refreshCover();refreshList();
+    if(!details.open)return;
+    preview.innerHTML=renderRich(body.value,sizes)+renderGallery(parseLines(),body.value,sizes);
+    hydrateImages(preview,readImage,pending);
+  }
   function insert(text){
     const start=body.selectionStart??body.value.length,end=body.selectionEnd??start;
     body.setRangeText(text,start,end,'end');body.focus();refresh();
   }
-  const refresh=()=>{
-    if(!details.open)return;
-    preview.innerHTML=renderRich(body.value)+renderGallery(parseLines(),body.value);
-    hydrateImages(preview,readImage,pending);
-  };
-  function reset(){for(const {preview} of pending.values())URL.revokeObjectURL(preview);pending.clear();files.value='';message('');refresh()}
+  function clearPending(){for(const {preview} of pending.values())URL.revokeObjectURL(preview);pending.clear();files.value=coverInput.value=''}
+  function reset(next=null){
+    clearPending();sizes=imageSizeMap(next);coverValue=typeof next?.cover_image==='string'?next.cover_image:undefined;newSize.value='400';lastList=lastCover='';message('');refresh();
+  }
   const pickURL=()=>{const value=prompt('貼上完整網址（https:// 或 http://）');if(value===null)return '';const url=webURL(value);if(!url)alert('請輸入有效的 http:// 或 https:// 網址');return url.replaceAll(')','%29')};
+  cover.querySelector('[data-cover-file]').onclick=()=>coverInput.click();
+  coverInput.onchange=()=>{
+    const file=coverInput.files[0];coverInput.value='';
+    if(!file)return;
+    if(!accept(file)){alert('請選擇 15 MB 內的 JPG、PNG、WebP 圖片');return}
+    coverValue=addPending(file);refreshCover();
+  };
+  cover.querySelector('[data-cover-url]').onclick=()=>{const url=pickURL();if(url){coverValue=url;refreshCover()}};
+  cover.querySelector('[data-cover-remove]').onclick=()=>{coverValue='';refreshCover()};
   toolbar.querySelector('[data-act="link"]').onclick=()=>{
     const url=pickURL();if(!url)return;
     const label=prompt('要顯示的連結文字（留空則直接顯示網址）',body.value.slice(body.selectionStart,body.selectionEnd)||'');
@@ -82,43 +144,49 @@ export function mountArticleEditor({prefix,body,images,saveImage,readImage}){
     const text=label.trim().replace(/[\[\]\r\n]/g,' ');
     insert(text?`[${text}](${url})`:url);
   };
-  toolbar.querySelector('[data-act="image-url"]').onclick=()=>{const url=pickURL();if(url)insert(`\n[圖片](${url})\n`)};
+  toolbar.querySelector('[data-act="image-url"]').onclick=()=>{
+    const url=pickURL();if(url){sizes.set(url,validImageSize(newSize.value));insert(`\n[圖片](${url})\n`);details.open=true;refresh()}
+  };
   toolbar.querySelector('[data-act="file"]').onclick=()=>files.click();
   files.onchange=()=>{
     const selected=[...files.files];files.value='';
-    const refs=[],errors=[];
+    const inserted=[],errors=[];
     for(const file of selected){
-      if(!supported.has(file.type)||file.size>maxFile||file.size<=0){errors.push(file.name);continue}
-      const id=crypto.randomUUID();
-      pending.set(id,{file,preview:URL.createObjectURL(file),saved:null});
-      refs.push(`[圖片](f4pending:${id})`);
+      if(!accept(file)){errors.push(file.name);continue}
+      const ref=addPending(file);sizes.set(ref,validImageSize(newSize.value));inserted.push(`[圖片](${ref})`);
     }
-    if(refs.length){insert('\n'+refs.join('\n')+'\n');details.open=true;refresh()}
-    message([refs.length?`已選擇 ${refs.length} 張圖片，儲存文章時上傳。`:'',errors.length?'略過不支援或超過大小的圖片：'+errors.join('、'):''].filter(Boolean).join(' '));
+    if(inserted.length){insert('\n'+inserted.join('\n')+'\n');details.open=true;refresh()}
+    message([inserted.length?`已選擇 ${inserted.length} 張圖片，儲存文章時上傳。`:'',errors.length?'略過不支援或超過大小的圖片：'+errors.join('、'):''].filter(Boolean).join(' '));
   };
-  const onInput=()=>refresh();
+  let timer;
+  const onInput=()=>{clearTimeout(timer);timer=setTimeout(refresh,150)};
   body.addEventListener('input',onInput);images.addEventListener('input',onInput);details.addEventListener('toggle',refresh);
+  refresh();
   return {
     reset,refresh,
-    dispose(){reset();body.removeEventListener('input',onInput);images.removeEventListener('input',onInput)},
+    dispose(){clearTimeout(timer);clearPending();body.removeEventListener('input',onInput);images.removeEventListener('input',onInput);details.removeEventListener('toggle',refresh)},
     async resolve(){
       if(busy)throw new Error('圖片正在處理');
-      busy=true;const controls=[...toolbar.querySelectorAll('button')].filter(x=>!x.disabled);controls.forEach(x=>x.disabled=true);
+      busy=true;const controls=[...toolbar.querySelectorAll('button,input,select'),...cover.querySelectorAll('button,input')].filter(x=>!x.disabled);controls.forEach(x=>x.disabled=true);
       const wasBodyReadOnly=body.readOnly,wasImagesReadOnly=images.readOnly;body.readOnly=images.readOnly=true;
       try{
-        let content=body.value,raw=images.value;
-        const ids=[...new Set([...((content+'\n'+raw).matchAll(/f4pending:([a-zA-Z0-9_-]{10,80})/g))].map(m=>m[1]))];
+        let content=body.value,raw=images.value,nextCover=coverValue;
+        const ids=[...new Set([...((content+'\n'+raw+'\n'+(nextCover||'')).matchAll(/f4pending:([a-zA-Z0-9_-]{10,80})/g))].map(m=>m[1]))];
         for(let i=0;i<ids.length;i++){
           const id=ids[i],image=pending.get(id);if(!image)throw new Error('圖片暫存已失效，請重新選擇該張圖片');
           message(`處理圖片 ${i+1} / ${ids.length}…`);
           image.saved??=await saveImage(id,image.file);
-          content=content.replaceAll('f4pending:'+id,image.saved);raw=raw.replaceAll('f4pending:'+id,image.saved);
+          const temp='f4pending:'+id;
+          content=content.replaceAll(temp,image.saved);raw=raw.replaceAll(temp,image.saved);
+          if(nextCover===temp)nextCover=image.saved;
+          if(sizes.has(temp))sizes.set(image.saved,sizes.get(temp));
         }
-        body.value=content;images.value=raw;
-        message(ids.length?'圖片已上傳，正在儲存文章…':'');
         const gallery=raw.split(/\n+/).map(x=>x.trim()).filter(Boolean);
         if(gallery.some(v=>!webURL(v)&&!/^f4image:[a-zA-Z0-9_-]{10,80}$/.test(v)))throw new Error('圖片網址欄請填有效圖片網址，每行一個');
-        refresh();return {content,images:[...new Set(gallery)]};
+        body.value=content;images.value=raw;coverValue=nextCover;
+        const image_sizes=refs().filter(ref=>sizes.has(ref)).map(ref=>({ref,size:sizes.get(ref)}));
+        message(ids.length?'圖片已上傳，正在儲存文章…':'');
+        refresh();return {content,images:[...new Set(gallery)],image_sizes,...(coverValue===undefined?{}:{cover_image:coverValue})};
       }finally{busy=false;controls.forEach(x=>x.disabled=false);body.readOnly=wasBodyReadOnly;images.readOnly=wasImagesReadOnly}
     }
   }

@@ -10,18 +10,25 @@ const pendingRef=/^f4pending:([a-zA-Z0-9_-]{10,80})$/;
 const inlinePattern=/\[圖片\]\(([^\s)]+)\)|\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<>"'，。！？；、）】》]+)/giu;
 // Explicit links use [顯示文字](https://網址), images use [圖片](網址或圖片編號).
 function tokens(){return new RegExp(inlinePattern.source, 'giu')}
-function imageTag(ref,alt='文章圖片',className=''){
+export const DEFAULT_IMAGE_SIZE='600';
+export const IMAGE_SIZES=[['200','小型（200px）'],['400','中型（400px）'],['600','大型（600px）'],['original','原始尺寸（不超出畫面）']];
+export const validImageSize=value=>IMAGE_SIZES.some(([v])=>v===String(value))?String(value):DEFAULT_IMAGE_SIZE;
+export function imageSizeMap(row){
+  return new Map((Array.isArray(row?.image_sizes)?row.image_sizes:[]).filter(x=>x&&typeof x.ref==='string').map(x=>[x.ref,validImageSize(x.size)]));
+}
+export function imageTag(ref,alt='文章圖片',className='',size=null){
   const url=webURL(ref), id=imageRef.exec(String(ref)), pending=pendingRef.exec(String(ref));
   const attrs=url?`src="${esc(url)}"`:id?`data-f4-image="${esc(id[1])}"`:pending?`data-f4-pending="${esc(pending[1])}"`:'';
   if(!attrs)return '';
-  return `<img ${attrs} class="${esc(className)}" alt="${esc(alt)}" loading="lazy" decoding="async">`;
+  const display=size===null?'':` data-article-zoom tabindex="0" role="button" title="點擊放大圖片" aria-label="放大文章圖片" style="max-width:${validImageSize(size)==='original'?'100%':`min(100%, ${validImageSize(size)}px)`};max-height:none;height:auto;width:auto;cursor:zoom-in"`;
+  return `<img ${attrs} class="${esc(className)}" alt="${esc(alt)}" loading="lazy" decoding="async"${display}>`;
 }
-export function renderRich(value){
+export function renderRich(value,sizes=new Map(),defaultSize=DEFAULT_IMAGE_SIZE){
   const source=String(value??'');let out='',last=0;
   for(const m of source.matchAll(tokens())){
     out+=esc(source.slice(last,m.index));last=m.index+m[0].length;
     if(m[1]){
-      const image=imageTag(m[1]);
+      const image=imageTag(m[1],'文章圖片','',sizes.get(m[1])??defaultSize);
       out+=image?`<figure class="article-inline-image">${image}</figure>`:esc(m[0]);
     }else{
       const raw=m[3]||m[4];let link=raw,tail='';
@@ -45,12 +52,40 @@ export function normalizedImages(row){
   add(row?.images);add(row?.image_urls);add(row?.image_url);return all;
 }
 export function inlineImages(value){return [...String(value??'').matchAll(tokens())].map(m=>m[1]).filter(Boolean)}
-export function renderGallery(images,body=''){
+export function renderGallery(images,body='',sizes=new Map(),defaultSize=DEFAULT_IMAGE_SIZE){
   const inline=new Set(inlineImages(body));
-  return [...new Set(images)].filter(ref=>!inline.has(ref)).map(ref=>imageTag(ref)).join('');
+  return [...new Set(images)].filter(ref=>!inline.has(ref)).map(ref=>imageTag(ref,'文章圖片','',sizes.get(ref)??defaultSize)).join('');
 }
-export function coverImage(row){
-  return imageTag(normalizedImages(row)[0]||inlineImages(row.content||row.body)[0],'文章縮圖','thumb');
+export const DEFAULT_COVER=new URL('./f4-official-logo.webp',import.meta.url).href;
+export function coverRef(row,legacy=true){
+  if(typeof row?.cover_image==='string')return row.cover_image;
+  return legacy?(normalizedImages(row)[0]||inlineImages(row?.content||row?.body)[0]||''):'';
+}
+export function coverImage(row,legacy=true,fallback=true){
+  return imageTag(coverRef(row,legacy),'文章封面','thumb')||(fallback?imageTag(DEFAULT_COVER,'F4撿骨182','thumb default-cover'):'');
+}
+// One accessible lightbox for all dynamically rendered article images.
+export function enableImageZoom(root=document){
+  if(root.dataset?.imageZoomReady)return;
+  if(root.dataset)root.dataset.imageZoomReady='1';
+  let dialog,photo,frame,zoom,previous;
+  function init(){
+    dialog=document.createElement('dialog');
+    dialog.className='f4-lightbox';
+    dialog.setAttribute('aria-label','文章圖片放大');
+    dialog.innerHTML='<div class="f4-lightbox-bar"><span>圖片預覽</span><button type="button" data-zoom>原始大小</button><button type="button" data-close>關閉 ×</button></div><div class="f4-lightbox-frame"><img alt="放大圖片"></div>';
+    document.body.append(dialog);photo=dialog.querySelector('img');frame=dialog.querySelector('.f4-lightbox-frame');zoom=dialog.querySelector('[data-zoom]');
+    dialog.querySelector('[data-close]').onclick=()=>dialog.close();
+    zoom.onclick=()=>{const full=frame.classList.toggle('full');zoom.textContent=full?'適合畫面':'原始大小';frame.scrollTop=frame.scrollLeft=0};
+    dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close()});
+    dialog.addEventListener('close',()=>{photo.removeAttribute('src');previous?.focus({preventScroll:true})});
+  }
+  function open(img){
+    if(!img?.complete||!img.naturalWidth)return;
+    if(!dialog)init();previous=img;photo.src=img.currentSrc||img.src;frame.classList.remove('full');zoom.textContent='原始大小';dialog.showModal();dialog.querySelector('[data-close]').focus();
+  }
+  root.addEventListener('click',e=>{const img=e.target.closest?.('img[data-article-zoom]');if(img)open(img)});
+  root.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches?.('img[data-article-zoom]')){e.preventDefault();open(e.target)}});
 }
 export async function hydrateImages(root,readImage,pending){
   if(!root)return;
