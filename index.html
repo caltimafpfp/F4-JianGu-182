@@ -163,7 +163,7 @@ img[data-article-zoom]:hover,img[data-article-zoom]:focus-visible{border-color:#
 </div>
 
 <script type="module">
-import {renderRich,normalizedImages,renderGallery,coverImage,hydrateImages,publishedNews,imageSizeMap,enableImageZoom} from "./article-tools.js?v=20261231-images2";
+import {renderRich,normalizedImages,renderGallery,coverImage,hydrateImages,publishedNews,imageSizeMap,enableImageZoom,articleTextSize} from "./article-tools.js?v=20261231-textsize1";
 enableImageZoom();
 let readArticleImage=async()=>null;
 const ORDER=['server','feature','weapon','armor','doll','map','item'];
@@ -210,7 +210,7 @@ function openN(id){
   openP(`<div class="dh"><h2>最新公告</h2><p>公告完整內容</p><button class="back" onclick="closeP()">返回公告</button></div>
   <h2 style="font-size:${px(n.title_size,22)}px;color:${co(n.title_color,'#e7bd66')}">${esc(n.title)}</h2>
   <p style="font-size:${px(n.summary_size,14)}px;color:${co(n.summary_color,'#a8926a')}">${renderRich(n.summary,sizes)}</p>
-  <div class="body" style="font-size:${px(n.body_size,16)}px;color:${co(n.body_color,'#ddc89e')}">${renderRich(n.body,sizes)}</div>
+  <div class="body" style="font-size:${articleTextSize(n,'body_size')}px;color:${co(n.body_color,'#ddc89e')}">${renderRich(n.body,sizes)}</div>
   <div class="imgs">${renderGallery(im,n.body,sizes)}</div>`,'#news');
   hydrateImages(dbody,readArticleImage);
 }
@@ -231,7 +231,7 @@ function showE(id){
   document.querySelectorAll('[data-e]').forEach(y=>y.classList.toggle('on',String(y.dataset.e)===String(id)));
   entry.innerHTML=`<h2 style="font-size:${px(x.title_size,22)}px;color:${co(x.title_color,'#ffd987')}">${esc(x.title)}</h2>
   <p style="font-size:${px(x.intro_size,14)}px;color:${co(x.intro_color,'#b8ad9e')}">${renderRich(x.intro,sizes)}</p>
-  <div class="body" style="font-size:${px(x.content_size,16)}px;color:${co(x.content_color,'#e8dcc9')}">${renderRich(x.content,sizes)}</div>
+  <div class="body" style="font-size:${articleTextSize(x,'content_size')}px;color:${co(x.content_color,'#e8dcc9')}">${renderRich(x.content,sizes)}</div>
   <div class="imgs">${renderGallery(im,x.content,sizes)}</div>`;
   hydrateImages(entry,readArticleImage);
 }
@@ -302,4 +302,5 @@ run();
 </script>
 </body>
 </html>
+
 

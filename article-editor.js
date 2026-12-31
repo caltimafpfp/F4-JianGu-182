@@ -1,4 +1,4 @@
-import {webURL,renderRich,renderGallery,hydrateImages,inlineImages,imageTag,imageSizeMap,validImageSize,IMAGE_SIZES,DEFAULT_IMAGE_SIZE,DEFAULT_COVER} from './article-tools.js?v=20261231-images2';
+import {webURL,renderRich,renderGallery,hydrateImages,inlineImages,imageTag,imageSizeMap,validImageSize,IMAGE_SIZES,DEFAULT_IMAGE_SIZE,DEFAULT_COVER,DEFAULT_TEXT_SIZE,MIN_TEXT_SIZE,MAX_TEXT_SIZE,articleTextSize} from './article-tools.js?v=20261231-textsize1';
 const supported=new Set(['image/png','image/jpeg','image/webp']);
 const maxFile=15*1024*1024;
 const asDataURL=blob=>new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=()=>reject(r.error);r.readAsDataURL(blob)});
@@ -67,7 +67,10 @@ export function coverMarkup(prefix){
   </div>`;
 }
 export function editorMarkup(prefix){
+  const textOptions=Array.from({length:MAX_TEXT_SIZE-MIN_TEXT_SIZE+1},(_,i)=>MIN_TEXT_SIZE+i).map(v=>`<option value="${v}" ${v===DEFAULT_TEXT_SIZE?'selected':''}>${v} px${v===DEFAULT_TEXT_SIZE?'（建議）':''}</option>`).join('');
   return `<div class="article-toolbar" id="${prefix}Tools">
+    <label class="article-size-label">文章內文字體大小 <select class="select" data-text-size>${textOptions}</select><button type="button" class="btn ghost" data-reset-text-size>恢復建議大小</button></label>
+    <p class="article-helper">只調整這篇文章的完整內文；不影響標題、封面與圖片尺寸。選擇後可立即預覽，儲存後生效。</p>
     <label class="article-size-label">新增插圖大小 <select class="select" data-new-size>${sizeOptions('400')}</select></label>
     <button type="button" class="btn ghost" data-act="link">插入超連結</button>
     <button type="button" class="btn green" data-act="file">＋ 從電腦新增圖片</button>
@@ -82,6 +85,8 @@ export function editorMarkup(prefix){
 export function mountArticleEditor({prefix,body,images,saveImage,readImage,row=null,legacyCover=false}){
   const toolbar=document.getElementById(prefix+'Tools'),cover=document.getElementById(prefix+'Cover'),pending=new Map();
   const files=toolbar.querySelector('[data-files]'),status=toolbar.querySelector('.article-upload-status'),details=toolbar.querySelector('details'),preview=toolbar.querySelector('.article-preview-body');
+  const textSize=toolbar.querySelector('[data-text-size]'),legacyTextField=prefix==='ge'?'content_size':'body_size';
+  textSize.value=String(articleTextSize(row,legacyTextField));
   const newSize=toolbar.querySelector('[data-new-size]'),imageList=toolbar.querySelector('[data-image-list]'),listBox=toolbar.querySelector('.article-image-controls');
   const coverInput=cover.querySelector('[data-cover-input]'),coverPreview=cover.querySelector('.cover-preview'),coverStatus=cover.querySelector('.cover-status');
   const parseLines=()=>String(images.value||'').split(/\n+/).map(x=>x.trim()).filter(Boolean);
@@ -116,6 +121,7 @@ export function mountArticleEditor({prefix,body,images,saveImage,readImage,row=n
   function refresh(){
     refreshCover();refreshList();
     if(!details.open)return;
+    preview.style.fontSize=articleTextSize({article_text_size:textSize.value},legacyTextField)+'px';
     preview.innerHTML=renderRich(body.value,sizes)+renderGallery(parseLines(),body.value,sizes);
     hydrateImages(preview,readImage,pending);
   }
@@ -125,7 +131,7 @@ export function mountArticleEditor({prefix,body,images,saveImage,readImage,row=n
   }
   function clearPending(){for(const {preview} of pending.values())URL.revokeObjectURL(preview);pending.clear();files.value=coverInput.value=''}
   function reset(next=null){
-    clearPending();sizes=imageSizeMap(next);coverValue=typeof next?.cover_image==='string'?next.cover_image:undefined;newSize.value='400';lastList=lastCover='';message('');refresh();
+    clearPending();sizes=imageSizeMap(next);coverValue=typeof next?.cover_image==='string'?next.cover_image:undefined;newSize.value='400';textSize.value=String(articleTextSize(next,legacyTextField));lastList=lastCover='';message('');refresh();
   }
   const pickURL=()=>{const value=prompt('貼上完整網址（https:// 或 http://）');if(value===null)return '';const url=webURL(value);if(!url)alert('請輸入有效的 http:// 或 https:// 網址');return url.replaceAll(')','%29')};
   cover.querySelector('[data-cover-file]').onclick=()=>coverInput.click();
@@ -158,6 +164,8 @@ export function mountArticleEditor({prefix,body,images,saveImage,readImage,row=n
     if(inserted.length){insert('\n'+inserted.join('\n')+'\n');details.open=true;refresh()}
     message([inserted.length?`已選擇 ${inserted.length} 張圖片，儲存文章時上傳。`:'',errors.length?'略過不支援或超過大小的圖片：'+errors.join('、'):''].filter(Boolean).join(' '));
   };
+  textSize.onchange=()=>{details.open=true;refresh()};
+  toolbar.querySelector('[data-reset-text-size]').onclick=()=>{textSize.value=String(DEFAULT_TEXT_SIZE);details.open=true;refresh()};
   let timer;
   const onInput=()=>{clearTimeout(timer);timer=setTimeout(refresh,150)};
   body.addEventListener('input',onInput);images.addEventListener('input',onInput);details.addEventListener('toggle',refresh);
@@ -186,8 +194,9 @@ export function mountArticleEditor({prefix,body,images,saveImage,readImage,row=n
         body.value=content;images.value=raw;coverValue=nextCover;
         const image_sizes=refs().filter(ref=>sizes.has(ref)).map(ref=>({ref,size:sizes.get(ref)}));
         message(ids.length?'圖片已上傳，正在儲存文章…':'');
-        refresh();return {content,images:[...new Set(gallery)],image_sizes,...(coverValue===undefined?{}:{cover_image:coverValue})};
+        refresh();return {content,images:[...new Set(gallery)],image_sizes,article_text_size:articleTextSize({article_text_size:textSize.value},legacyTextField),...(coverValue===undefined?{}:{cover_image:coverValue})};
       }finally{busy=false;controls.forEach(x=>x.disabled=false);body.readOnly=wasBodyReadOnly;images.readOnly=wasImagesReadOnly}
     }
   }
 }
+
