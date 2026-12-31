@@ -10,6 +10,20 @@ const pendingRef=/^f4pending:([a-zA-Z0-9_-]{10,80})$/;
 const inlinePattern=/\[圖片\]\(([^\s)]+)\)|\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<>"'，。！？；、）】》]+)/giu;
 // Explicit links use [顯示文字](https://網址), images use [圖片](網址或圖片編號).
 function tokens(){return new RegExp(inlinePattern.source, 'giu')}
+// Older articles may have inherited oversized values. Explicit new settings take precedence.
+export const DEFAULT_TEXT_SIZE=18;
+export const MIN_TEXT_SIZE=12;
+export const MAX_TEXT_SIZE=36;
+function parseTextSize(value){
+  const n=Number(value);
+  return Number.isInteger(n)&&n>=MIN_TEXT_SIZE&&n<=MAX_TEXT_SIZE?n:null;
+}
+export function articleTextSize(row,legacyField){
+  const chosen=parseTextSize(row?.article_text_size);
+  if(chosen!==null)return chosen;
+  const legacy=parseTextSize(row?.[legacyField]);
+  return legacy!==null&&legacy<=24?legacy:DEFAULT_TEXT_SIZE;
+}
 export const DEFAULT_IMAGE_SIZE='600';
 export const IMAGE_SIZES=[['200','小型（200px）'],['400','中型（400px）'],['600','大型（600px）'],['original','原始尺寸（不超出畫面）']];
 export const validImageSize=value=>IMAGE_SIZES.some(([v])=>v===String(value))?String(value):DEFAULT_IMAGE_SIZE;
@@ -107,3 +121,4 @@ export function filterNews(rows,category,query){
   const q=String(query||'').trim().toLocaleLowerCase('zh-TW');
   return rows.filter(n=>(!category||n.category===category||category==='公告'&&!n.category)&&(!q||[n.title,n.summary,n.body].some(v=>String(v||'').toLocaleLowerCase('zh-TW').includes(q))));
 }
+

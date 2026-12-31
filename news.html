@@ -188,7 +188,7 @@ img[data-article-zoom]:hover,img[data-article-zoom]:focus-visible{border-color:#
 
 
 <script type="module">
-import {renderRich,normalizedImages,renderGallery,hydrateImages,publishedNews,filterNews,imageSizeMap,coverImage,enableImageZoom} from "./article-tools.js?v=20261231-images2";
+import {renderRich,normalizedImages,renderGallery,hydrateImages,publishedNews,filterNews,imageSizeMap,coverImage,enableImageZoom,articleTextSize} from "./article-tools.js?v=20261231-textsize1";
 const esc=s=>String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 const app=document.getElementById('app');
 enableImageZoom();
@@ -231,7 +231,7 @@ async function run(){
   if(!n)n=(await loadRows()).find(row=>String(row.id??'')===key);
   if(!n||n.visible===false)throw new Error('找不到此公告，或公告目前未發布。');
   document.title=`${n.title||'最新公告'}｜F4撿骨182`;
-  const titleSize=px(n.title_size,32,42),summarySize=px(n.summary_size,17,18),bodySize=px(n.body_size,19,20);
+  const titleSize=px(n.title_size,32,42),summarySize=px(n.summary_size,17,18),bodySize=articleTextSize(n,'body_size');
   const content=n.body||'',sizes=imageSizeMap(n),gallery=renderGallery(normalizedImages(n),content,sizes);
   app.className='article';
   app.innerHTML=`<div class="meta"><span class="tag ${catClass(cat(n))}">${cat(n)}</span><span>${esc(date(n.published_on))}</span>${n.pinned?'<span class="tag tag-pinned">置頂</span>':''}</div>
@@ -249,3 +249,4 @@ run().catch(err=>{
 </script>
 </body>
 </html>
+
