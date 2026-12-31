@@ -135,6 +135,40 @@ a{color:inherit;text-decoration:none}
 .article-preview-body img{display:block;max-width:100%;height:auto;margin:10px auto;border:1px solid #604723}
 .article-preview-body figure{margin:12px 0;white-space:normal}
 .article-preview-body .article-link{color:#9bc9ff;text-decoration:underline;overflow-wrap:anywhere}
+/* 封面及逐張插圖設定 */
+.cover-editor{margin:0 0 12px;padding:12px;border:1px solid #554020;background:#14110d}
+.cover-editor>strong,.article-image-controls>strong{display:block;color:#f2ca80;font-size:15px;margin-bottom:8px}
+.cover-controls{display:flex;align-items:center;gap:12px;margin-bottom:8px}
+.cover-preview{width:110px;height:84px;flex:none;border:1px solid #785528;background:#090806;display:grid;place-items:center;color:#ab9670;font-size:13px}
+.cover-preview img{width:100%;height:100%;object-fit:contain;min-height:0;min-width:0}
+.cover-actions{flex:1;min-width:0}
+.cover-status{font-size:13px;color:#c1ab86;margin-bottom:6px}
+.cover-buttons{display:flex;flex-wrap:wrap;gap:6px}
+.cover-buttons .btn{padding:7px 10px;font-size:13px}
+.article-size-label{display:flex;align-items:center;gap:8px;flex-basis:100%;font-size:14px;color:#f2ca80}
+.article-size-label select{width:auto;max-width:100%;padding:7px}
+.article-image-controls{flex-basis:100%;border-top:1px solid #554020;padding-top:10px}
+[data-image-list]{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:7px}
+.article-image-row{display:flex;gap:8px;align-items:center;border:1px solid #493820;background:#0b0907;padding:6px;min-width:0}
+.article-image-thumb{width:62px;height:52px;flex:none;display:grid;place-items:center;overflow:hidden;background:#050505}
+.article-image-thumb img{width:100%;height:100%;object-fit:contain}
+.article-image-row label{display:grid;flex:1;min-width:0;gap:4px;color:#c1ab86;font-size:12px}
+.article-image-row select{padding:5px;font-size:13px;min-width:0}
+@media(max-width:600px){.cover-controls{align-items:flex-start}.cover-preview{width:78px;height:68px}.article-size-label{flex-wrap:wrap}}
+/* 文章圖片依管理員設定縮放；可點擊查看原圖。 */
+img[data-article-zoom]{transition:border-color .16s}
+img[data-article-zoom]:hover,img[data-article-zoom]:focus-visible{border-color:#efbd58;outline:1px solid #efbd58;outline-offset:2px}
+.f4-lightbox{position:fixed;inset:0;width:min(96vw,1600px);max-width:96vw;max-height:94vh;padding:0;border:1px solid #a87b37;background:#090806;color:#f0d49a;overflow:hidden}
+.f4-lightbox::backdrop{background:rgba(0,0,0,.88)}
+.f4-lightbox-bar{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid #60451f}
+.f4-lightbox-bar span{flex:1;font-size:15px}
+.f4-lightbox-bar button{font:inherit;background:#21170d;color:#f4d390;border:1px solid #785528;padding:8px 12px;cursor:pointer}
+.f4-lightbox-frame{height:min(78vh,1000px);overflow:auto;display:flex;align-items:center;justify-content:center;padding:10px}
+.f4-lightbox-frame img{display:block;max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain}
+.f4-lightbox-frame.full{display:block}
+.f4-lightbox-frame.full img{max-width:none;max-height:none}
+@media(max-width:600px){.f4-lightbox-bar{padding:7px;gap:5px}.f4-lightbox-bar button{font-size:13px;padding:8px}.f4-lightbox-frame{height:75vh}}
+
 </style>
 </head>
 <body>
@@ -225,6 +259,7 @@ a{color:inherit;text-decoration:none}
             <label class="field"><span>發布日期</span><input id="newsDate" class="input" readonly></label>
           </div>
           <label class="field"><span>標題</span><input id="newsTitle" class="input"></label>
+          <div id="newsCoverMount"></div>
           <label class="field"><span>摘要</span><textarea id="newsSummary" class="textarea" style="min-height:85px"></textarea></label>
           <label class="field"><span>完整內容</span><textarea id="newsBody" class="textarea" style="min-height:275px"></textarea></label>
           <div id="newsToolMount"></div>
@@ -257,8 +292,9 @@ a{color:inherit;text-decoration:none}
 </div>
 
 <script type="module">
-import {normalizedImages} from "../article-tools.js?v=20261231";
-import {editorMarkup,mountArticleEditor,makeSaveImage} from "../article-editor.js?v=20261231";
+import {normalizedImages,enableImageZoom} from "../article-tools.js?v=20261231-images2";
+import {editorMarkup,coverMarkup,mountArticleEditor,makeSaveImage} from "../article-editor.js?v=20261231-images2";
+enableImageZoom();
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=v=>String(v??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
@@ -282,6 +318,7 @@ const auth=getAuth(app);
 const db=getFirestore(app);
 const saveArticleImage=makeSaveImage({app,db,doc,setDoc,getDoc,auth});
 const readArticleImage=async id=>{const snap=await getDoc(doc(db,'article_images',id));return snap.exists()?snap.data().data:null};
+$('#newsCoverMount').innerHTML=coverMarkup('news');
 $('#newsToolMount').innerHTML=editorMarkup('news');
 const newsEditor=mountArticleEditor({prefix:'news',body:$('#newsBody'),images:$('#newsImages'),saveImage:saveArticleImage,readImage:readArticleImage});
 let guideEditor=null;
@@ -402,6 +439,7 @@ function renderGuideArea(){
         <h3>編輯內容</h3>
         ${entry?`
           <label class="field"><span>內容標題</span><input id="geTitle" class="input" value="${esc(entry.title||'')}"></label>
+          ${coverMarkup('ge')}
           <label class="field"><span>簡短介紹</span><input id="geIntro" class="input" value="${esc(entry.intro||entry.summary||'')}"></label>
           <label class="field"><span>完整文字內容</span><textarea id="geContent" class="textarea" style="min-height:280px">${esc(entry.content||entry.body||'')}</textarea></label>
           ${editorMarkup('ge')}
@@ -419,13 +457,14 @@ function renderGuideArea(){
     guideEntryId=temp;renderGuideArea();
   };
   const save=$('#saveGuideEntry');
-  if(save)guideEditor=mountArticleEditor({prefix:'ge',body:$('#geContent'),images:$('#geImages'),saveImage:saveArticleImage,readImage:readArticleImage});
+  if(save)guideEditor=mountArticleEditor({prefix:'ge',body:$('#geContent'),images:$('#geImages'),saveImage:saveArticleImage,readImage:readArticleImage,row:entry,legacyCover:true});
   if(save)save.onclick=()=>guarded('#saveGuideEntry','#guidesStatus',async()=>{
     const e=S.guide_entries.find(x=>String(x.__docId??x.id)===String(guideEntryId));
     e.title=$('#geTitle').value.trim();
     e.intro=$('#geIntro').value.trim();
     const resolved=await guideEditor.resolve();
-    e.content=resolved.content;
+    e.content=resolved.content;e.image_sizes=resolved.image_sizes;
+    if('cover_image' in resolved)e.cover_image=resolved.cover_image;
     e.images=resolved.images;e.image_urls=resolved.images;e.image_url=resolved.images[0]||'';
     e.category_id=guideId;
     const id=await saveRow('guide_entries',e,e.__docId??e.id);
@@ -485,7 +524,7 @@ function loadNewsForm(n){
   $('#newsCategory').value=n.category||'公告';
   $('#newsDate').value=n.published_on||todayTW();
   $('#newsTitle').value=n.title||'';$('#newsSummary').value=n.summary||'';
-  $('#newsBody').value=n.body||'';$('#newsImages').value=normalizedImages(n).join('\n');newsEditor.reset();
+  $('#newsBody').value=n.body||'';$('#newsImages').value=normalizedImages(n).join('\n');newsEditor.reset(n);
   $('#newsPinned').value=String(!!n.pinned);$('#newsVisible').value=String(n.visible!==false);
   $('#saveNews').textContent='儲存公告';$('#deleteNews').hidden=false;
   $$('.news-item').forEach(x=>x.classList.toggle('active',x.dataset.newsId===newsEditDocId));
@@ -518,7 +557,8 @@ $('#saveNews').onclick=()=>guarded('#saveNews','#newsStatus',async()=>{
     summary:$('#newsSummary').value,
     body:resolved.content,
     image_url:resolved.images[0]||'',
-    images:resolved.images,image_urls:resolved.images,
+    images:resolved.images,image_urls:resolved.images,image_sizes:resolved.image_sizes,
+    ...('cover_image' in resolved?{cover_image:resolved.cover_image}:{}),
     pinned:$('#newsPinned').value==='true',
     visible:$('#newsVisible').value==='true',
     title_size:existing?.title_size??22,title_color:existing?.title_color??'#e7bd66',

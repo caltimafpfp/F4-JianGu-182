@@ -119,6 +119,21 @@ a{color:inherit;text-decoration:none}button{font:inherit}.page{max-width:1920px;
   .fg{padding:5px 4px 7px}.news-all{font-size:12px;padding:6px 8px}
 }
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.hot,.gh,.hot::after,.gh::after,.si,.di,.db,.nr,.card,.news-all{transition:none}}
+/* 文章圖片依管理員設定縮放；可點擊查看原圖。 */
+img[data-article-zoom]{transition:border-color .16s}
+img[data-article-zoom]:hover,img[data-article-zoom]:focus-visible{border-color:#efbd58;outline:1px solid #efbd58;outline-offset:2px}
+.f4-lightbox{position:fixed;inset:0;width:min(96vw,1600px);max-width:96vw;max-height:94vh;padding:0;border:1px solid #a87b37;background:#090806;color:#f0d49a;overflow:hidden}
+.f4-lightbox::backdrop{background:rgba(0,0,0,.88)}
+.f4-lightbox-bar{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid #60451f}
+.f4-lightbox-bar span{flex:1;font-size:15px}
+.f4-lightbox-bar button{font:inherit;background:#21170d;color:#f4d390;border:1px solid #785528;padding:8px 12px;cursor:pointer}
+.f4-lightbox-frame{height:min(78vh,1000px);overflow:auto;display:flex;align-items:center;justify-content:center;padding:10px}
+.f4-lightbox-frame img{display:block;max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain}
+.f4-lightbox-frame.full{display:block}
+.f4-lightbox-frame.full img{max-width:none;max-height:none}
+@media(max-width:600px){.f4-lightbox-bar{padding:7px;gap:5px}.f4-lightbox-bar button{font-size:13px;padding:8px}.f4-lightbox-frame{height:75vh}}
+
+.thumb.default-cover{object-fit:contain;background:#130e09}
 </style>
 <script src="firebase-config.js"></script>
 </head>
@@ -148,7 +163,8 @@ a{color:inherit;text-decoration:none}button{font:inherit}.page{max-width:1920px;
 </div>
 
 <script type="module">
-import {renderRich,normalizedImages,renderGallery,coverImage,hydrateImages,publishedNews} from "./article-tools.js?v=20261231";
+import {renderRich,normalizedImages,renderGallery,coverImage,hydrateImages,publishedNews,imageSizeMap,enableImageZoom} from "./article-tools.js?v=20261231-images2";
+enableImageZoom();
 let readArticleImage=async()=>null;
 const ORDER=['server','feature','weapon','armor','doll','map','item'];
 let D={};
@@ -190,16 +206,16 @@ window.closeP=function(){detail.hidden=true;document.querySelector(detail.datase
 
 function openN(id){
   const n=D.news.find(x=>String(x.id)===String(id)); if(!n)return;
-  const im=normalizedImages(n);
+  const im=normalizedImages(n),sizes=imageSizeMap(n);
   openP(`<div class="dh"><h2>最新公告</h2><p>公告完整內容</p><button class="back" onclick="closeP()">返回公告</button></div>
   <h2 style="font-size:${px(n.title_size,22)}px;color:${co(n.title_color,'#e7bd66')}">${esc(n.title)}</h2>
-  <p style="font-size:${px(n.summary_size,14)}px;color:${co(n.summary_color,'#a8926a')}">${renderRich(n.summary)}</p>
-  <div class="body" style="font-size:${px(n.body_size,16)}px;color:${co(n.body_color,'#ddc89e')}">${renderRich(n.body)}</div>
-  <div class="imgs">${renderGallery(im,n.body)}</div>`,'#news');
+  <p style="font-size:${px(n.summary_size,14)}px;color:${co(n.summary_color,'#a8926a')}">${renderRich(n.summary,sizes)}</p>
+  <div class="body" style="font-size:${px(n.body_size,16)}px;color:${co(n.body_color,'#ddc89e')}">${renderRich(n.body,sizes)}</div>
+  <div class="imgs">${renderGallery(im,n.body,sizes)}</div>`,'#news');
   hydrateImages(dbody,readArticleImage);
 }
 function card(x,on){
-  const th=coverImage(x)||`<span class="thumb"></span>`;
+  const th=coverImage(x);
   return `<button class="card ${on?'on':''}" data-e="${esc(x.id)}">${th}<span><b style="color:${co(x.title_color,'#ffd987')}">${esc(x.title)}</b><small>${esc(x.intro)}</small></span></button>`
 }
 function openG(id){
@@ -211,12 +227,12 @@ function openG(id){
 }
 function showE(id){
   const x=D.entries.find(y=>String(y.id)===String(id)); if(!x)return;
-  const im=normalizedImages(x);
+  const im=normalizedImages(x),sizes=imageSizeMap(x);
   document.querySelectorAll('[data-e]').forEach(y=>y.classList.toggle('on',String(y.dataset.e)===String(id)));
   entry.innerHTML=`<h2 style="font-size:${px(x.title_size,22)}px;color:${co(x.title_color,'#ffd987')}">${esc(x.title)}</h2>
-  <p style="font-size:${px(x.intro_size,14)}px;color:${co(x.intro_color,'#b8ad9e')}">${renderRich(x.intro)}</p>
-  <div class="body" style="font-size:${px(x.content_size,16)}px;color:${co(x.content_color,'#e8dcc9')}">${renderRich(x.content)}</div>
-  <div class="imgs">${renderGallery(im,x.content)}</div>`;
+  <p style="font-size:${px(x.intro_size,14)}px;color:${co(x.intro_color,'#b8ad9e')}">${renderRich(x.intro,sizes)}</p>
+  <div class="body" style="font-size:${px(x.content_size,16)}px;color:${co(x.content_color,'#e8dcc9')}">${renderRich(x.content,sizes)}</div>
+  <div class="imgs">${renderGallery(im,x.content,sizes)}</div>`;
   hydrateImages(entry,readArticleImage);
 }
 function sicon(x){
