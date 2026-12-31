@@ -47,7 +47,7 @@ a{color:inherit;text-decoration:none}
 .tag-download{background:#245b8f}
 
 .page{
-  width:min(900px,94vw);
+  width:min(1180px,94vw);
   min-height:100vh;
   margin:0 auto;
   padding:10px 0 70px;
@@ -134,117 +134,99 @@ a{color:inherit;text-decoration:none}
   .article:before,.article:after{display:none}
   .back{right:12px;bottom:12px}
 }
+/* 完整公告歷史與文章閱讀 */
+.article{min-height:0;padding:40px clamp(20px,4vw,56px) 56px}
+.article-nav{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}
+.article-nav a,.archive-page button{display:inline-block;border:1px solid #785528;background:#1c140c;padding:10px 15px;color:#f4d390;cursor:pointer;font-family:Microsoft JhengHei,sans-serif}
+.article-nav a:hover,.archive-page button:hover:not(:disabled){background:#483016}
+.article-link{color:#9bc9ff;text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere}
+.title,.summary,.content{overflow-wrap:anywhere}
+.article-inline-image{display:block;white-space:normal;margin:20px 0}
+.article-inline-image img,.gallery img{max-width:100%;height:auto;display:block;margin:0 auto;border:1px solid #60451f}
+.gallery img{margin:16px auto 0}
+.archive{border:1px solid #8d642e;background:#08090e;padding:32px clamp(16px,4vw,44px);min-height:65vh}
+.archive h1{font-size:32px;margin:0 0 6px;color:#ffd987}
+.archive p{color:#b9ad9b}
+.archive-controls{display:grid;grid-template-columns:150px minmax(0,1fr);gap:10px;margin:24px 0 10px}
+.archive-controls label{display:grid;gap:5px;font:14px Microsoft JhengHei,sans-serif;color:#d7b77c}
+.archive-controls select,.archive-controls input{width:100%;background:#15120f;color:#f6e7cc;border:1px solid #765127;padding:11px;font:16px Microsoft JhengHei,sans-serif}
+.archive-list{display:grid}
+.archive-row{display:grid;grid-template-columns:68px minmax(0,1fr) 116px;gap:15px;align-items:center;border-top:1px solid #43331f;padding:18px 5px}
+.archive-row:hover,.archive-row:focus-visible{background:#1f170f}
+.archive-row .tag{font:14px Microsoft JhengHei,sans-serif;padding:6px}
+.archive-row strong{display:block;color:#f6daa0;font-size:20px;line-height:1.45;overflow-wrap:anywhere}
+.archive-row small{display:block;color:#b3a690;font-size:14px;margin-top:4px;overflow-wrap:anywhere}
+.archive-row time{font-size:14px;color:#c5ab82;text-align:right}
+.archive-pin{color:#ffd98b;font:13px Microsoft JhengHei,sans-serif;margin-right:7px}
+.archive-page{display:flex;gap:12px;align-items:center;justify-content:center;margin:22px 0 0;color:#dec594;font-size:14px}
+.archive-page button:disabled{opacity:.45;cursor:not-allowed}
+@media(max-width:700px){.page{width:100%;padding:0 10px 30px}.archive{padding:22px 13px}.archive h1{font-size:26px}.archive-controls{grid-template-columns:107px minmax(0,1fr)}.archive-row{grid-template-columns:52px minmax(0,1fr);gap:9px;padding:15px 2px}.archive-row strong{font-size:17px}.archive-row time{grid-column:2;text-align:left;font-size:12px}.article{padding:24px 18px 44px}.title{font-size:clamp(27px,7.5vw,42px)!important}}
 </style>
 </head>
 <body>
 <div class="page">
+  <nav class="article-nav" aria-label="公告導覽"><a href="index.html#news">返回首頁</a><a href="news.html">全部公告</a></nav>
   <main id="app" class="loading">公告讀取中…</main>
 </div>
-<button class="back" type="button" onclick="location.href='index.html#news'">返回公告</button>
+
 
 <script type="module">
+import {renderRich,normalizedImages,renderGallery,hydrateImages,publishedNews,filterNews} from "./article-tools.js?v=20261231";
 const esc=s=>String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
-const params=new URLSearchParams(location.search);
-const key=params.get('id');
+const app=document.getElementById('app');
+const key=new URLSearchParams(location.search).get('id');
+const categories=['公告','活動','系統','更新','下載'];
+const cat=n=>categories.includes(n?.category)?n.category:'公告';
+const catClass=c=>({'活動':'tag-activity','公告':'tag-announcement','系統':'tag-system','更新':'tag-update','下載':'tag-download'})[c]||'tag-announcement';
+const date=v=>String(v||'').replaceAll('-','/');
+function px(v,min,def){const n=Number(v||def);return Number.isFinite(n)?Math.min(72,Math.max(n,min)):def}
+const safeColor=(v,def)=>/^#[0-9a-f]{6}$/i.test(String(v||''))?v:def;
 
-function catClass(c){
-  return {
-    '活動':'tag-activity',
-    '公告':'tag-announcement',
-    '系統':'tag-system',
-    '更新':'tag-update',
-    '下載':'tag-download',
-    '置頂':'tag-pinned'
-  }[c]||'tag-announcement';
-}
-function fmtDate(v){
-  return String(v||'').replaceAll('-','/');
-}
-function normalizedImages(n){
-  const out=[];
-  const push=v=>{if(v&&!out.includes(v))out.push(v)};
-  if(Array.isArray(n.images))n.images.forEach(push);
-  if(Array.isArray(n.image_urls))n.image_urls.forEach(push);
-  if(typeof n.images==='string'){
-    try{const a=JSON.parse(n.images);if(Array.isArray(a))a.forEach(push)}catch(e){
-      n.images.split(/\n+/).forEach(x=>push(x.trim()));
-    }
-  }
-  push(n.image_url);
-  return out;
-}
-function px(v,min,def){
-  const n=Number(v||def);
-  return Math.max(n,min);
-}
-function safeColor(v,def){
-  return /^#[0-9a-f]{6}$/i.test(String(v||''))?v:def;
-}
-
-async function loadNews(){
-  if(!key)throw new Error('缺少公告 ID');
-
+async function run(){
   const {initializeApp}=await import('https://www.gstatic.com/firebasejs/12.2.1/firebase-app.js');
   const {getFirestore,doc,getDoc,collection,getDocs}=await import('https://www.gstatic.com/firebasejs/12.2.1/firebase-firestore.js');
-
-  const fb=initializeApp(window.F4_FIREBASE_CONFIG);
-  const db=getFirestore(fb);
-
-  const direct=await getDoc(doc(db,'announcements',key));
-  if(direct.exists())return {__docId:direct.id,...direct.data()};
-
-  const snap=await getDocs(collection(db,'announcements'));
-  for(const d of snap.docs){
-    const row=d.data();
-    if(String(row.id??'')===String(key))return {__docId:d.id,...row};
+  const db=getFirestore(initializeApp(window.F4_FIREBASE_CONFIG));
+  async function loadRows(){const snap=await getDocs(collection(db,'announcements'));return snap.docs.map(d=>({...d.data(),__docId:d.id}))}
+  const readImage=async id=>{const d=await getDoc(doc(db,'article_images',id));return d.exists()?d.data().data:null};
+  if(!key){
+    const rows=publishedNews(await loadRows());
+    app.className='archive';
+    app.innerHTML=`<h1>全部公告・歷史回顧</h1><p>所有已發布公告都可在這裡查閱。</p>
+    <div class="archive-controls"><label>公告分類<select id="category"><option value="">全部分類</option>${categories.map(c=>`<option>${c}</option>`).join('')}</select></label><label>搜尋公告<input id="query" type="search" placeholder="輸入標題或內容關鍵字"></label></div>
+    <p id="resultCount" aria-live="polite"></p><div id="archiveList" class="archive-list"></div><div id="pager" class="archive-page"></div>`;
+    let current=1;const pageSize=12;
+    const category=document.getElementById('category'),query=document.getElementById('query'),list=document.getElementById('archiveList'),pager=document.getElementById('pager'),result=document.getElementById('resultCount');
+    function render(){
+      const found=filterNews(rows,category.value,query.value),pages=Math.max(1,Math.ceil(found.length/pageSize));current=Math.max(1,Math.min(current,pages));
+      result.textContent=`共 ${found.length} 篇公告`;
+      list.innerHTML=found.slice((current-1)*pageSize,current*pageSize).map(n=>`<a class="archive-row" href="news.html?id=${encodeURIComponent(n.__docId??n.id)}"><span class="tag ${catClass(cat(n))}">${cat(n)}</span><span><strong>${n.pinned?'<span class="archive-pin">置頂</span>':''}${esc(n.title||'未命名公告')}</strong>${n.summary?`<small>${esc(String(n.summary).slice(0,120))}</small>`:''}</span><time>${esc(date(n.published_on))}</time></a>`).join('')||'<p>沒有符合條件的公告。</p>';
+      pager.innerHTML=pages>1?`<button id="prevPage" type="button" ${current===1?'disabled':''}>上一頁</button><span>第 ${current} / ${pages} 頁</span><button id="nextPage" type="button" ${current===pages?'disabled':''}>下一頁</button>`:'';
+      document.getElementById('prevPage')?.addEventListener('click',()=>{current--;render();list.scrollIntoView({block:'start'})});
+      document.getElementById('nextPage')?.addEventListener('click',()=>{current++;render();list.scrollIntoView({block:'start'})});
+    }
+    category.onchange=query.oninput=()=>{current=1;render()};render();return;
   }
-  throw new Error('找不到這篇公告');
-}
-
-try{
-  const n=await loadNews();
-  if(n.visible===false)throw new Error('此公告目前未發布');
-
+  let n;
+  // Firestore document ID remains the stable link for articles; support legacy numeric IDs.
+  if(!key.includes('/')){const direct=await getDoc(doc(db,'announcements',key));if(direct.exists())n={...direct.data(),__docId:direct.id}}
+  if(!n)n=(await loadRows()).find(row=>String(row.id??'')===key);
+  if(!n||n.visible===false)throw new Error('找不到此公告，或公告目前未發布。');
   document.title=`${n.title||'最新公告'}｜F4撿骨182`;
-
-  const titleSize=px(n.title_size,42,42);
-  const summarySize=px(n.summary_size,15,15);
-  const bodySize=px(n.body_size,16,16);
-  const imgs=normalizedImages(n);
-
+  const titleSize=px(n.title_size,32,42),summarySize=px(n.summary_size,17,18),bodySize=px(n.body_size,19,20);
+  const content=n.body||'',gallery=renderGallery(normalizedImages(n),content);
   app.className='article';
-  app.innerHTML=`
-    <div class="meta">
-      <span class="tag ${catClass(n.category)}">${esc(n.category||'公告')}</span>
-      <span>${esc(fmtDate(n.published_on))}</span>
-    </div>
-
-    <h1 class="title"
-        style="font-size:${titleSize}px;color:${safeColor(n.title_color,'#ffd987')}">
-      ${esc(n.title||'未命名公告')}
-    </h1>
-
-    ${n.summary?`
-      <p class="summary"
-         style="font-size:${summarySize}px;color:${safeColor(n.summary_color,'#b8ad9e')}">
-        ${esc(n.summary)}
-      </p>`:''}
-
-    <div class="content"
-         style="font-size:${bodySize}px;color:${safeColor(n.body_color,'#e8dcc9')}">
-      ${esc(n.body||'')}
-    </div>
-
-    ${imgs.length?`
-      <div class="gallery">
-        ${imgs.map(src=>`<img src="${esc(src)}" alt="" loading="lazy">`).join('')}
-      </div>`:''}
-  `;
-}catch(err){
-  console.error(err);
-  app.className='error';
-  app.innerHTML=`<div><h2>公告讀取失敗</h2><p>${esc(err?.message||'請稍後再試')}</p></div>`;
+  app.innerHTML=`<div class="meta"><span class="tag ${catClass(cat(n))}">${cat(n)}</span><span>${esc(date(n.published_on))}</span>${n.pinned?'<span class="tag tag-pinned">置頂</span>':''}</div>
+    <h1 class="title" style="font-size:${titleSize}px;color:${safeColor(n.title_color,'#ffd987')}">${esc(n.title||'未命名公告')}</h1>
+    ${n.summary?`<p class="summary" style="font-size:${summarySize}px;color:${safeColor(n.summary_color,'#b8ad9e')}">${renderRich(n.summary)}</p>`:''}
+    <div class="content" style="font-size:${bodySize}px;color:${safeColor(n.body_color,'#e8dcc9')}">${renderRich(content)}</div>
+    ${gallery?`<div class="gallery">${gallery}</div>`:''}
+    <nav class="article-nav"><a href="news.html">返回全部公告</a></nav>`;
+  hydrateImages(app,readImage);
 }
+run().catch(err=>{
+  console.error(err);app.className='error';
+  app.innerHTML=`<div><h2>公告讀取失敗</h2><p>${esc(err?.message||'請稍後再試')}</p><a class="article-link" href="news.html">返回全部公告</a></div>`;
+});
 </script>
 </body>
 </html>
