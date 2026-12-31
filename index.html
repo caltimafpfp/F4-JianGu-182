@@ -82,6 +82,10 @@ a{color:inherit;text-decoration:none}button{font:inherit}.page{max-width:1920px;
 .db{width:100%;margin-top:3px}
 .fg{display:flex;align-items:center;justify-content:center;flex:1;padding:5px 6px 8px}
 .fg img{width:100%;height:auto;display:block}
+.feature-strip{position:relative;width:100%;container-type:inline-size}
+.feature-strip strong{position:absolute;top:57%;height:17%;display:grid;place-items:center;white-space:nowrap;background:linear-gradient(90deg,transparent,#050403 9% 91%,transparent);font:700 2.05cqw/1 "Noto Serif TC","Noto Serif CJK TC","Songti TC","PMingLiU",serif;color:#efd190;letter-spacing:.06em;text-shadow:0 1px 2px #351a06}
+.feature-classic{left:4%;width:17.9%}
+.feature-loot{left:43.5%;width:15%}
 .hot,.gh{border:1px solid transparent;border-radius:4px;cursor:pointer;transition:background-color .16s,border-color .16s,box-shadow .16s}
 .gh{padding:0;z-index:2}
 .hot:focus-visible,.hot:hover,.gh:not(:disabled):focus-visible,.gh:not(:disabled):hover{background:rgba(255,199,89,.13);border-color:#ffdf8a;box-shadow:inset 0 0 0 1px #d6a047,inset 0 0 23px #ffbd4260,0 0 14px #f6b646b0;outline:none;z-index:5}
@@ -107,7 +111,7 @@ a{color:inherit;text-decoration:none}button{font:inherit}.page{max-width:1920px;
   #news{grid-column:1/-1}
   .bot{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
   .bot>.panel:last-child{grid-column:1/-1}
-  .fg img{max-width:880px}
+  .feature-strip{max-width:880px}
   .rate{min-height:33px}
   .hot[data-tip]::after,.gh[data-tip]::after{font-size:12px}
 }
@@ -155,7 +159,7 @@ img[data-article-zoom]:hover,img[data-article-zoom]:focus-visible{border-color:#
 <div class="bot">
   <section class="panel" id="support"><div class="ph">客服與支持</div><div class="sg" id="sg"></div></section>
   <section class="panel" id="dl"><div class="ph">下載專區</div><div class="dg" id="dg"></div></section>
-  <section class="panel"><div class="ph">遊戲特色</div><div class="fg"><img src="https://cdn-editing-temp.picsart.com/editing-temp/7c54f6db-b873-42db-872d-4092270448d6.png" alt="遊戲特色：純手動經典、公平穩定、寶物經手、熱血開戰、經典回憶"></div></section>
+  <section class="panel"><div class="ph">遊戲特色</div><div class="fg"><div class="feature-strip" role="img" aria-label="182經典玩法、公平穩定、寶物到手、熱血團戰、經典回憶"><img src="https://cdn-editing-temp.picsart.com/editing-temp/7c54f6db-b873-42db-872d-4092270448d6.png" alt=""><strong class="feature-classic">182經典玩法</strong><strong class="feature-loot">寶物到手</strong></div></div></section>
 </div>
 <section class="detail" id="detail" hidden><div id="dbody"></div></section>
 </main>
