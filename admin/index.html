@@ -124,6 +124,17 @@ a{color:inherit;text-decoration:none}
   .grid2,.grid3,.inline2{grid-template-columns:1fr}
   .news-layout{gap:18px}
 }
+/* 文章編輯工具：插入連結 / 圖片 */
+.article-toolbar{border:1px solid #493820;background:#14110d;padding:10px;margin:-2px 0 14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.article-toolbar .btn{font-size:14px;padding:8px 11px}
+.article-helper{flex-basis:100%;margin:0;color:#c1ab86;font-size:13px;line-height:1.65}
+.article-upload-status{flex-basis:100%;font-size:13px;color:#a4dd9c;overflow-wrap:anywhere}
+.article-preview{flex-basis:100%;border-top:1px solid #554020;padding-top:8px}
+.article-preview summary{cursor:pointer;color:#f2ca80;font-size:14px}
+.article-preview-body{padding:12px;white-space:pre-wrap;line-height:1.8;font-size:16px;overflow-wrap:anywhere}
+.article-preview-body img{display:block;max-width:100%;height:auto;margin:10px auto;border:1px solid #604723}
+.article-preview-body figure{margin:12px 0;white-space:normal}
+.article-preview-body .article-link{color:#9bc9ff;text-decoration:underline;overflow-wrap:anywhere}
 </style>
 </head>
 <body>
@@ -216,7 +227,8 @@ a{color:inherit;text-decoration:none}
           <label class="field"><span>標題</span><input id="newsTitle" class="input"></label>
           <label class="field"><span>摘要</span><textarea id="newsSummary" class="textarea" style="min-height:85px"></textarea></label>
           <label class="field"><span>完整內容</span><textarea id="newsBody" class="textarea" style="min-height:275px"></textarea></label>
-          <label class="field"><span>圖片網址</span><textarea id="newsImages" class="textarea" style="min-height:90px" placeholder="每行一個 https:// 圖片網址"></textarea></label>
+          <div id="newsToolMount"></div>
+          <label class="field"><span>文末附圖（保留原本圖片，每行一個網址）</span><textarea id="newsImages" class="textarea" style="min-height:90px" placeholder="可貼上圖片網址；電腦圖片請使用上方新增圖片按鈕"></textarea></label>
           <div class="inline2">
             <label class="field"><span>置頂</span><select id="newsPinned" class="select"><option value="false">否</option><option value="true">是</option></select></label>
             <label class="field"><span>發布狀態</span><select id="newsVisible" class="select"><option value="true">已發布</option><option value="false">草稿 / 隱藏</option></select></label>
@@ -245,6 +257,8 @@ a{color:inherit;text-decoration:none}
 </div>
 
 <script type="module">
+import {normalizedImages} from "../article-tools.js?v=20261231";
+import {editorMarkup,mountArticleEditor,makeSaveImage} from "../article-editor.js?v=20261231";
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=v=>String(v??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
@@ -266,6 +280,11 @@ const {getFirestore,collection,getDocs,doc,getDoc,setDoc,deleteDoc}=await import
 const app=initializeApp(window.F4_FIREBASE_CONFIG);
 const auth=getAuth(app);
 const db=getFirestore(app);
+const saveArticleImage=makeSaveImage({app,db,doc,setDoc,getDoc,auth});
+const readArticleImage=async id=>{const snap=await getDoc(doc(db,'article_images',id));return snap.exists()?snap.data().data:null};
+$('#newsToolMount').innerHTML=editorMarkup('news');
+const newsEditor=mountArticleEditor({prefix:'news',body:$('#newsBody'),images:$('#newsImages'),saveImage:saveArticleImage,readImage:readArticleImage});
+let guideEditor=null;
 
 let S=null;
 let guideId='server';
@@ -310,10 +329,12 @@ async function saveRows(col,rows){
 function setStatus(id,text){const el=$(id);if(el)el.textContent=text||''}
 async function guarded(button,statusId,fn){
   const b=$(button); if(!b)return;
-  b.disabled=true; setStatus(statusId,'儲存中…');
+  const section=b.closest('.section');
+  const locked=[...(section?.querySelectorAll('button,input,textarea,select')||[])].filter(x=>!x.disabled);
+  locked.forEach(x=>x.disabled=true);b.disabled=true; setStatus(statusId,'儲存中…');
   try{await fn();setStatus(statusId,'已儲存，Firebase 已重新讀取確認');}
   catch(e){console.error(e);setStatus(statusId,'儲存失敗');alert('儲存失敗：'+String(e?.message||e).slice(0,260));}
-  finally{b.disabled=false}
+  finally{locked.forEach(x=>x.disabled=false);b.disabled=false}
 }
 
 function basicCard(title,prefix,i,x,urlLabel='前往網址'){
@@ -365,6 +386,7 @@ function renderGuideCategory(){
   renderGuideArea();
 }
 function renderGuideArea(){
+  guideEditor?.dispose();guideEditor=null;
   const entries=guideEntries();
   if(guideEntryId==null || !entries.some(x=>String(x.__docId??x.id)===String(guideEntryId)))guideEntryId=entries[0]?.__docId??entries[0]?.id??null;
   const entry=entries.find(x=>String(x.__docId??x.id)===String(guideEntryId))||null;
@@ -382,7 +404,8 @@ function renderGuideArea(){
           <label class="field"><span>內容標題</span><input id="geTitle" class="input" value="${esc(entry.title||'')}"></label>
           <label class="field"><span>簡短介紹</span><input id="geIntro" class="input" value="${esc(entry.intro||entry.summary||'')}"></label>
           <label class="field"><span>完整文字內容</span><textarea id="geContent" class="textarea" style="min-height:280px">${esc(entry.content||entry.body||'')}</textarea></label>
-          <label class="field"><span>內容圖片網址</span><textarea id="geImages" class="textarea" style="min-height:95px">${esc(toLines(entry.images??entry.image_urls??entry.image_url))}</textarea></label>
+          ${editorMarkup('ge')}
+          <label class="field"><span>文末附圖（保留原本圖片，每行一個網址）</span><textarea id="geImages" class="textarea" style="min-height:95px">${esc(normalizedImages(entry).join('\n'))}</textarea></label>
           <div class="actions">
             <button id="saveGuideEntry" class="btn gold">儲存這篇內容</button>
             <button id="deleteGuideEntry" class="btn red">刪除這篇內容</button>
@@ -396,12 +419,14 @@ function renderGuideArea(){
     guideEntryId=temp;renderGuideArea();
   };
   const save=$('#saveGuideEntry');
+  if(save)guideEditor=mountArticleEditor({prefix:'ge',body:$('#geContent'),images:$('#geImages'),saveImage:saveArticleImage,readImage:readArticleImage});
   if(save)save.onclick=()=>guarded('#saveGuideEntry','#guidesStatus',async()=>{
     const e=S.guide_entries.find(x=>String(x.__docId??x.id)===String(guideEntryId));
     e.title=$('#geTitle').value.trim();
     e.intro=$('#geIntro').value.trim();
-    e.content=$('#geContent').value;
-    e.images=fromLines($('#geImages').value);
+    const resolved=await guideEditor.resolve();
+    e.content=resolved.content;
+    e.images=resolved.images;e.image_urls=resolved.images;e.image_url=resolved.images[0]||'';
     e.category_id=guideId;
     const id=await saveRow('guide_entries',e,e.__docId??e.id);
     e.__docId=id;
@@ -449,7 +474,7 @@ function clearNewsForm(){
   newsEditDocId=null;
   $('#newsFormTitle').textContent='新增公告';
   $('#newsCategory').value='公告';$('#newsDate').value=todayTW();$('#newsTitle').value='';
-  $('#newsSummary').value='';$('#newsBody').value='';$('#newsImages').value='';
+  $('#newsSummary').value='';$('#newsBody').value='';$('#newsImages').value='';newsEditor.reset();
   $('#newsPinned').value='false';$('#newsVisible').value='true';
   $('#saveNews').textContent='發布公告';$('#deleteNews').hidden=true;
   $$('.news-item').forEach(x=>x.classList.remove('active'));
@@ -460,7 +485,7 @@ function loadNewsForm(n){
   $('#newsCategory').value=n.category||'公告';
   $('#newsDate').value=n.published_on||todayTW();
   $('#newsTitle').value=n.title||'';$('#newsSummary').value=n.summary||'';
-  $('#newsBody').value=n.body||'';$('#newsImages').value=toLines(n.images??n.image_urls??n.image_url);
+  $('#newsBody').value=n.body||'';$('#newsImages').value=normalizedImages(n).join('\n');newsEditor.reset();
   $('#newsPinned').value=String(!!n.pinned);$('#newsVisible').value=String(n.visible!==false);
   $('#saveNews').textContent='儲存公告';$('#deleteNews').hidden=false;
   $$('.news-item').forEach(x=>x.classList.toggle('active',x.dataset.newsId===newsEditDocId));
@@ -483,15 +508,17 @@ $('#refreshNews').onclick=async()=>{S=await loadAll();renderNewsList();clearNews
 $('#saveNews').onclick=()=>guarded('#saveNews','#newsStatus',async()=>{
   const existing=newsEditDocId?S.announcements.find(x=>String(x.__docId??x.id)===newsEditDocId):null;
   const id=newsEditDocId||String(Date.now());
+  if(!$('#newsTitle').value.trim())throw new Error('請輸入公告標題');
+  const resolved=await newsEditor.resolve();
   const row={
     ...(existing||{}),__docId:id,id:existing?.id??Number(id),
     category:$('#newsCategory').value,
     published_on:existing?.published_on||$('#newsDate').value||todayTW(),
     title:$('#newsTitle').value.trim(),
     summary:$('#newsSummary').value,
-    body:$('#newsBody').value,
-    image_url:fromLines($('#newsImages').value)[0]||'',
-    images:fromLines($('#newsImages').value),
+    body:resolved.content,
+    image_url:resolved.images[0]||'',
+    images:resolved.images,image_urls:resolved.images,
     pinned:$('#newsPinned').value==='true',
     visible:$('#newsVisible').value==='true',
     title_size:existing?.title_size??22,title_color:existing?.title_color??'#e7bd66',
